@@ -17,6 +17,7 @@ It combines:
 | Voice | 20–30 s read-aloud sample analyzed in the browser: pitch (YIN), intonation, clarity (HNR, Boersma autocorrelation), brightness (FFT spectral centroid), pace (syllable nuclei after De Jong & Wempe, tuned on Vietnamese), pauses, loudness. Used for the Five Tones (Ngũ âm) in Nhân tướng and for optional daily voice check-ins compared with your own baseline. Audio is never stored or uploaded | `src/lib/voice.ts` |
 | Acupressure (Bấm huyệt) | 80 points (WHO standard locations, Hán-Việt/pinyin/English names, how to find and press, cautions, 🤰 pregnancy flags) and 37 symptoms (accent- and typo-tolerant search: "ho khang" finds Ho khan), each with self-care tips and when to see a doctor; emergency phrases (chest pain, stroke signs…) show a 115 alert instead. Points are shown on a 3D mannequin (three.js), placed by the traditional cun proportions (elbow→wrist = 12 cun, knee→ankle = 16…) and snapped onto the skin; preset views for face, nape, palm, back of hand, foot and sole. Claude can also suggest points for a free-text description, choosing only from the catalog | `src/lib/acupoints.ts`, `src/lib/body3d.ts` |
 | Ripples (Duyên khởi) | A thought or an act goes in the centre of a map; Claude traces it both ways — outward into what it conditions (body, mind, people close to you, work, the wider circle, the living world; right away, over days, over years) and back into what gave rise to it. Drawn as concentric ripples in SVG: what it leads to above the line, what it came from below, outward is further in time, faint means it is only a guess; feedback loops arc back to the centre. Tap a point to follow its thread, ask "and then what?" to grow it a step further, or mark weeks later whether it actually happened. Framed as conditionality, never prediction: the one place of freedom is intention (tác ý) | `src/lib/ripple.ts` |
+| Discover (Khám phá) | One new thing a day, from every field there is: 60 seeds across 20 fields (the very small, matter, cells, your body, the brain, evolution, plants, animals, the ocean, the Earth, climate, the sky, the universe, numbers, machines, history, language, art, trade, the mind). You **guess first** — a slider on a log scale, or one answer out of three — then see how far off you were, the real answer with its source, and one small thing to carry into the day. Each discovery becomes a **star in your sky**, grouped by field into constellations drawn in the order you lit them. Stars **dim unless you come back**: a short review on a 1–3–7–21–60 day ladder relights them. The facts and numbers all come from the catalog, never from the model; Claude is only asked to explain what is already written down | `src/lib/discovery.ts` |
 | Nature | Season, sunrise/sunset, daylight, next full/new moon | `astronomy-engine` |
 | Weather & air | Temperature, feels-like/heat stress, humidity, 24h pressure change, UV (and high-UV hours), rain, US AQI and PM2.5, plus body-clock tips from real sunrise/sunset | Open-Meteo (free, no key) |
 | Sky events | Planets visible this evening and before dawn from your location, next meteor showers (with Moon brightness), next lunar/solar eclipses and the next one visible where you live | `astronomy-engine` |
@@ -74,7 +75,7 @@ Face and palm photos are measured locally in your browser. The MediaPipe models 
 
 ## Your data
 
-Everything you enter (profile, check-ins, diary, readings, meditation log, language) is saved as JSON files in **`my_data/`** in this folder, one file per collection. The folder is **gitignored**, so it never gets committed. Set `DATA_DIR` in `.env` to keep it somewhere else, like a synced folder.
+Everything you enter (profile, check-ins, diary, readings, meditation log, discoveries, language) is saved as JSON files in **`my_data/`** in this folder, one file per collection. The folder is **gitignored**, so it never gets committed. Set `DATA_DIR` in `.env` to keep it somewhere else, like a synced folder.
 
 The browser also keeps a copy in localStorage. That way the app keeps working if the server is down; the footer then shows "my_data offline" and your changes are written to disk as soon as the server is back. The newer copy of each collection wins. Data from before this feature is moved into `my_data/` automatically the first time you open the app.
 
@@ -99,6 +100,7 @@ src/
   lib/body3d.ts      Procedural 3D body with landmarks and cun proportions
   lib/acuPlacement.ts Where each acupoint sits on the body
   lib/ripple.ts      Duyên khởi taxonomy, the map's parser, layout and stats
+  lib/discovery.ts   The 60 seeds, your sky of stars and the review ladder
   components/        Dashboard, check-in, NASA card, guidance chat, journal, profile
 ```
 

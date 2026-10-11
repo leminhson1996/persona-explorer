@@ -24,15 +24,17 @@ import Library from "./components/Library";
 import BuddhaWords from "./components/BuddhaWords";
 import { quoteById, quoted, type QuoteState } from "./lib/buddhaQuotes";
 import Ripple from "./components/Ripple";
+import Discover from "./components/Discover";
+import { fittingDomains, type DiscoveryState } from "./lib/discovery";
 import Starfield from "./components/Starfield";
 // Three.js is large; load the acupressure tab only when it is opened.
 const Acupressure = lazy(() => import("./components/Acupressure"));
 
-type Tab = "today" | "charts" | "dharma" | "tarot" | "physio" | "acu" | "ripple" | "progress" | "library" | "journal" | "profile";
+type Tab = "today" | "charts" | "dharma" | "tarot" | "physio" | "acu" | "ripple" | "explore" | "progress" | "library" | "journal" | "profile";
 
-const KIND_TAB: Record<ReadingKind, Tab> = { daily: "today", chart: "charts", dharma: "dharma", tarot: "tarot", progress: "progress", physio: "physio", acu: "acu", ripple: "ripple" };
+const KIND_TAB: Record<ReadingKind, Tab> = { daily: "today", chart: "charts", dharma: "dharma", tarot: "tarot", progress: "progress", physio: "physio", acu: "acu", ripple: "ripple", discovery: "explore" };
 
-const TAB_LABEL = { today: "tabToday", charts: "tabCharts", dharma: "tabDharma", tarot: "tabTarot", physio: "tabPhysio", acu: "tabAcu", ripple: "tabRipple", progress: "tabProgress", library: "tabLibrary", journal: "tabJournal", profile: "tabProfile" } as const;
+const TAB_LABEL = { today: "tabToday", charts: "tabCharts", dharma: "tabDharma", tarot: "tabTarot", physio: "tabPhysio", acu: "tabAcu", ripple: "tabRipple", explore: "tabExplore", progress: "tabProgress", library: "tabLibrary", journal: "tabJournal", profile: "tabProfile" } as const;
 
 const initialLang = (): Lang => store.loadLang() ?? (navigator.language.startsWith("vi") ? "vi" : "en");
 
@@ -44,6 +46,7 @@ export default function App() {
   const [diary, setDiary] = useState<DiaryEntry[]>(store.loadDiary);
   const [meditations, setMeditations] = useState<Meditation[]>(store.loadMeditations);
   const [quotes, setQuotes] = useState<QuoteState>(store.loadQuotes);
+  const [discoveries, setDiscoveries] = useState<DiscoveryState>(store.loadDiscoveries);
   const [tab, setTab] = useState<Tab>("today");
   const [now, setNow] = useState(() => new Date());
   const [cosmos, setCosmos] = useState<CosmosData | null | undefined>(undefined);
@@ -63,6 +66,7 @@ export default function App() {
         setDiary(store.loadDiary());
         setMeditations(store.loadMeditations());
         setQuotes(store.loadQuotes());
+        setDiscoveries(store.loadDiscoveries());
         const l = store.loadLang();
         if (l) setLang(l);
       }
@@ -161,6 +165,10 @@ export default function App() {
     setQuotes(q);
     store.saveQuotes(q);
   };
+  const saveDiscoveries = (d: DiscoveryState) => {
+    setDiscoveries(d);
+    store.saveDiscoveries(d);
+  };
   const saveMeditations = (m: Meditation[]) => {
     setMeditations(m);
     store.saveMeditations(m);
@@ -227,6 +235,7 @@ export default function App() {
   const physioReading = [...readings].reverse().find((r) => r.kind === "physio");
   const acuReading = [...readings].reverse().find((r) => r.kind === "acu");
   const rippleReading = [...readings].reverse().find((r) => r.kind === "ripple");
+  const discoveryReading = [...readings].reverse().find((r) => r.kind === "discovery" && r.date === today);
   const recent = checkins.slice(-8, todayCheckin ? -1 : undefined);
   const todayDiaryCount = diary.filter((d) => d.date === today).length;
   const todayQuote = quoteById(quotes.picks.find((p) => p.date === today)?.id ?? "");
@@ -261,7 +270,7 @@ export default function App() {
         ) : (
           <>
             <nav className="tabs">
-              {(["today", "charts", "dharma", "tarot", "physio", "acu", "ripple", "progress", "library", "journal", "profile"] as const).map((t) => (
+              {(["today", "charts", "dharma", "tarot", "physio", "acu", "ripple", "explore", "progress", "library", "journal", "profile"] as const).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
                   {UI[TAB_LABEL[t]][lang]}
                   {streamingTabs.includes(t) && <span className="live-dot" aria-label={UI.libWriting[lang]} />}
@@ -307,6 +316,7 @@ export default function App() {
                       env={env}
                       allCheckins={checkins}
                       quotes={quotes}
+                      discoveries={discoveries}
                       checkin={todayCheckin}
                       recent={recent}
                       reading={todayReading}
@@ -400,6 +410,24 @@ export default function App() {
                   }
                 />
               )}
+              {tab === "explore" && snapshot && (
+                <Discover
+                  state={discoveries}
+                  onChange={saveDiscoveries}
+                  today={today}
+                  prefer={fittingDomains({
+                    moonIllumination: snapshot.moon.illumination,
+                    tempMax: env?.today?.tempMax ?? null,
+                    rainMm: env?.today?.rainMm ?? null,
+                    aqi: env?.air?.aqi ?? null,
+                    kp: cosmos?.spaceWeather?.kpMax24h ?? null,
+                  })}
+                  reading={discoveryReading}
+                  contextFor={() =>
+                    buildContextFor("full", { diary, meditations, profile, snapshot, cosmos, env, allCheckins: checkins, checkin: todayCheckin, recent, today })
+                  }
+                />
+              )}
               {tab === "progress" && (
                 <Progress profile={profile} checkins={checkins} diary={diary} meditations={meditations} readings={readings} today={today} />
               )}
@@ -430,6 +458,7 @@ export default function App() {
                     setDiary(store.loadDiary());
                     setMeditations(store.loadMeditations());
                     setQuotes(store.loadQuotes());
+                    setDiscoveries(store.loadDiscoveries());
                   }}
                   onReset={() => {
                     void store.clear();
@@ -439,6 +468,7 @@ export default function App() {
                     setDiary([]);
                     setMeditations([]);
                     setQuotes({ picks: [], favorites: [] });
+                    setDiscoveries({ stars: [] });
                     setTab("today");
                   }}
                 />

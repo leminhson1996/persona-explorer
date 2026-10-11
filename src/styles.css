@@ -750,3 +750,67 @@ button:disabled { opacity: 0.5; cursor: default; }
   .ripple-dot-label { font-size: 13px; }
   .ripple-ring-label text { font-size: 11px; }
 }
+
+/* ---------- Khám phá: one new thing a day ---------- */
+
+.disc-today { margin-top: 12px; }
+.disc-ask { font-size: 1.35rem; color: var(--text); margin: 4px 0 14px; }
+.disc-reveal { font: 1.15rem/1.5 var(--serif); color: var(--accent-2); margin: 6px 0 10px; }
+.disc-fact { margin: 10px 0 6px; }
+.good-text { color: var(--good); }
+
+/* The guess. A log slider, because these answers run from 0.04 to 10²⁰. */
+.disc-slider { display: grid; gap: 4px; margin: 10px 0; max-width: 420px; }
+.disc-value { font: 1.5rem var(--serif); color: var(--accent); }
+.disc-slider input[type="range"] { width: 100%; accent-color: var(--accent); }
+.disc-scale { display: flex; justify-content: space-between; }
+.disc-slider .primary { justify-self: start; margin-top: 8px; }
+.disc-skip { margin-top: 2px; }
+
+.disc-choices { display: grid; gap: 8px; margin: 10px 0; max-width: 520px; }
+.disc-choice { text-align: left; white-space: normal; border-radius: var(--radius); padding: 10px 14px; }
+.disc-choice:hover { border-color: var(--accent); }
+
+/* Where the guess landed against the truth, on the same scale. */
+.disc-mark { margin: 10px 0; max-width: 420px; }
+.disc-track { position: relative; height: 4px; border-radius: 999px; background: var(--field); border: 1px solid var(--field-border); margin-bottom: 8px; }
+.disc-pin { position: absolute; top: 50%; width: 3px; height: 16px; margin-left: -1.5px; border-radius: 2px; transform: translateY(-50%); }
+.disc-pin.you { background: var(--muted); }
+.disc-pin.truth { background: var(--accent-2); box-shadow: 0 0 10px var(--accent-2); }
+
+.disc-carry { margin: 14px 0; padding: 10px 14px; border-radius: var(--radius); background: var(--field); border: 1px solid var(--field-border); }
+.disc-carry .ghost.on { background: color-mix(in srgb, var(--good) 22%, transparent); border-color: var(--good); }
+.disc-anchor { display: grid; gap: 5px; margin-top: 12px; }
+.disc-anchor textarea { width: 100%; }
+.disc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.disc-stats { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.disc-review h3 { display: flex; align-items: center; gap: 8px; }
+.disc-open { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--card-border); }
+.disc-note { color: var(--accent); font-style: italic; }
+
+/* The sky itself. */
+.sky-wrap { margin: 6px -6px 10px; }
+.sky { width: 100%; height: auto; display: block; overflow: visible; touch-action: manipulation; }
+.sky-line { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0.22; stroke-linejoin: round; }
+.sky-ghost { fill: var(--muted); opacity: 0.16; }
+.sky-field { font-size: 11px; fill: var(--muted); opacity: 0.45; letter-spacing: 0.04em; }
+.sky-field.on { opacity: 0.8; fill: var(--text); }
+.sky-star { cursor: pointer; }
+.sky-core { fill: var(--accent-2); }
+.sky-ring { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.6; }
+.sky-star:focus-visible { outline: none; }
+.sky-star:focus-visible .sky-core, .sky-star.sel .sky-core { stroke: var(--text); stroke-width: 1.5; }
+/* Only the star under the finger says what it is; all of them at once would be a wall of text. */
+.sky-label { font-size: 10px; fill: var(--text); opacity: 0; pointer-events: none; transition: opacity 120ms ease; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.sky-star:hover .sky-label, .sky-star:focus-visible .sky-label, .sky-star.sel .sky-label { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky-star.fresh .sky-core { animation: sky-new 2.4s ease-in-out infinite; }
+}
+@keyframes sky-new { 50% { opacity: 0.45; } }
+
+@media (max-width: 560px) {
+  .sky-field { font-size: 15px; }
+  .sky-label { font-size: 14px; }
+  .disc-ask { font-size: 1.15rem; }
+}

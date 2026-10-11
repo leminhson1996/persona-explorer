@@ -29,6 +29,7 @@ export const UI = {
   tabPhysio: bi("Face & palm", "Nhân tướng"),
   tabAcu: bi("Acupressure", "Bấm huyệt"),
   tabRipple: bi("Ripples", "Duyên khởi"),
+  tabExplore: bi("Discover", "Khám phá"),
 
   // Profile
   profileTitle: bi("Your profile", "Hồ sơ của bạn"),

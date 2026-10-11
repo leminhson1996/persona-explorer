@@ -16,6 +16,7 @@ export const KIND_META: Record<ReadingKind, { icon: string; label: Bi; cls: stri
   physio: { icon: "👤", label: { en: "Face & palm", vi: "Nhân tướng" }, cls: "k-physio" },
   acu: { icon: "🖐", label: { en: "Acupressure", vi: "Bấm huyệt" }, cls: "k-acu" },
   ripple: { icon: "🌊", label: { en: "Ripples", vi: "Duyên khởi" }, cls: "k-ripple" },
+  discovery: { icon: "🔭", label: { en: "Discovery", vi: "Khám phá" }, cls: "k-discovery" },
 };
 
 const kindOf = (r: Reading): ReadingKind => r.kind ?? "daily";
@@ -69,7 +70,7 @@ export default function Library({ readings: savedReadings, onDelete, onContinue 
 
   const sorted = useMemo(() => [...readings].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [readings]);
   const counts = useMemo(() => {
-    const c: Record<ReadingKind | "all", number> = { all: readings.length, daily: 0, chart: 0, dharma: 0, tarot: 0, progress: 0, physio: 0, acu: 0, ripple: 0 };
+    const c: Record<ReadingKind | "all", number> = { all: readings.length, daily: 0, chart: 0, dharma: 0, tarot: 0, progress: 0, physio: 0, acu: 0, ripple: 0, discovery: 0 };
     readings.forEach((r) => c[kindOf(r)]++);
     return c;
   }, [readings]);

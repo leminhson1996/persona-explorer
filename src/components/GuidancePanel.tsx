@@ -5,6 +5,7 @@ import { guide, useGuide } from "../lib/guideStore";
 import ChatThread from "./ChatThread";
 import { describeDharma } from "../lib/dharma";
 import { describeQuote, type QuoteState } from "../lib/buddhaQuotes";
+import { describeSky, type DiscoveryState } from "../lib/discovery";
 import { describeEnvironment } from "../lib/environment";
 import { describeInsights } from "../lib/insights";
 import type { ChatMsg, CheckIn, ContextScope, CosmosData, DiaryEntry, EnvNow, Meditation, Profile, Reading } from "../lib/types";
@@ -78,6 +79,7 @@ export interface ContextSources {
   recent: CheckIn[];
   today: string;
   quotes?: QuoteState;
+  discoveries?: DiscoveryState;
 }
 
 /** Everything Claude may see, trimmed to the chosen scope. */
@@ -91,6 +93,7 @@ export function buildContextFor(ctx: ContextScope, x: ContextSources): string {
     describeCosmos(x.cosmos ?? null), describeInsights(x.allCheckins), describeRecent(x.recent),
     describeDiary(x.diary, x.today), describeDharma(x.snapshot.now, x.checkin, x.meditations),
     x.quotes ? describeQuote(x.quotes, x.today) : "",
+    x.discoveries ? describeSky(x.discoveries, x.today) : "",
   ].filter(Boolean).join("\n\n");
 }
 
@@ -106,11 +109,12 @@ interface Props {
   checkin?: CheckIn;
   recent: CheckIn[];
   quotes?: QuoteState;
+  discoveries?: DiscoveryState;
   reading?: Reading;
   today: string;
 }
 
-export default function GuidancePanel({ kind = "daily", diary, meditations, profile, snapshot, cosmos, env, allCheckins, quotes, checkin, recent, reading, today }: Props) {
+export default function GuidancePanel({ kind = "daily", diary, meditations, profile, snapshot, cosmos, env, allCheckins, quotes, discoveries, checkin, recent, reading, today }: Props) {
   const { t, lang } = useT();
   const session = useGuide(kind);
   const scope = kind === "chart" ? "chart" : today;
@@ -142,7 +146,7 @@ export default function GuidancePanel({ kind = "daily", diary, meditations, prof
   const busy = (session?.pending ?? null) !== null;
 
   const buildContext = (ctx: ContextScope) =>
-    buildContextFor(ctx, { diary, meditations, profile, snapshot, cosmos, env, allCheckins, checkin, recent, today, quotes });
+    buildContextFor(ctx, { diary, meditations, profile, snapshot, cosmos, env, allCheckins, checkin, recent, today, quotes, discoveries });
 
   const send = (history: ChatMsg[], ctx: ContextScope) => void guide.send(kind, history, { lang, context: buildContext(ctx) });
 
