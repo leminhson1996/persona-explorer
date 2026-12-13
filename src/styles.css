@@ -814,3 +814,68 @@ button:disabled { opacity: 0.5; cursor: default; }
   .sky-label { font-size: 14px; }
   .disc-ask { font-size: 1.15rem; }
 }
+
+/* ---------- Đàn piano ---------- */
+
+.piano-tools { flex-wrap: wrap; }
+.piano-step { width: 34px; padding: 6px 0; }
+.piano-volume { gap: 6px; margin-left: 8px; }
+.piano-volume input { width: 110px; flex: 0 0 110px; }
+
+/* The keys keep their own ivory and ebony in both themes. On a narrow screen the keyboard scrolls sideways. */
+.piano-wrap { overflow-x: auto; margin: 14px -6px 0; padding: 0 6px 8px; }
+.piano-keys {
+  position: relative; display: flex; height: 178px; min-width: 780px;
+  border-top: 5px solid #6d2438; border-radius: 4px 4px 8px 8px;
+  user-select: none; -webkit-user-select: none; touch-action: pan-x;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.pk { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; font: 600 10px/1 var(--sans); cursor: pointer; transition: transform 110ms ease, background 110ms ease, box-shadow 110ms ease; -webkit-tap-highlight-color: transparent; }
+.pk.white {
+  flex: 1 1 0; min-width: 0; padding-bottom: 7px; color: #8a8698;
+  background: linear-gradient(#fbfaf6, #ebe7dc); border: 1px solid #b4aea0; border-top: 0; margin-right: -1px;
+  border-radius: 0 0 5px 5px; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.07);
+}
+.pk.black {
+  position: absolute; top: 0; height: 61%; z-index: 2; padding-bottom: 6px; color: #9d99ab;
+  background: linear-gradient(#3a3842, #0d0c11); border-radius: 0 0 4px 4px;
+  box-shadow: inset 0 -5px 0 rgba(255, 255, 255, 0.09), 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+.pk-kbd { font-size: 11px; }
+.pk-name { font-weight: 500; font-size: 9px; opacity: 0.75; }
+.pk.black .pk-kbd { font-size: 9px; }
+
+/* A key going down is instant; coming back up it eases. */
+.pk.down { transition-duration: 0ms; transform: translateY(3px); }
+.pk.white.down { box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.1), inset 0 6px 10px rgba(0, 0, 0, 0.12); color: #3b2a66; }
+.pk.black.down { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5); color: #fff; }
+.pk.white.me, .pk.white.rh { background: linear-gradient(#efe6ff, #b697f7); }
+.pk.black.me, .pk.black.rh { background: linear-gradient(#a888f5, #6a40cf); }
+.pk.white.lh { background: linear-gradient(#fdf1d2, #eec35f); color: #5c4208; }
+.pk.black.lh { background: linear-gradient(#f0cc72, #a67a17); }
+
+.piano-now { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--card-border); display: grid; gap: 8px; }
+.piano-now-title { min-width: 0; overflow-wrap: anywhere; }
+.piano-hands i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; }
+.piano-hands i.rh { background: #a888f5; }
+.piano-hands i.lh { background: #eec35f; }
+.piano-play { padding: 8px 0; width: 44px; flex: 0 0 44px; text-align: center; }
+.piano-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.piano-cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+@media (max-width: 900px) { .piano-cols { grid-template-columns: 1fr; } }
+.row > select.piano-length { flex: 0 0 auto; width: auto; }
+.piano-status { margin-top: 12px; }
+.piano-status .live-dot { margin: 0 6px 0 0; }
+.piano-error { color: var(--bad); margin-top: 12px; }
+.piano-draft { margin-top: 16px; padding: 14px; border-radius: var(--radius); background: var(--field); border: 1px solid var(--field-border); }
+.piano-draft h4 { margin: 4px 0 2px; font-size: 1.25rem; }
+.piano-draft .row { margin-top: 10px; }
+.piano-import { cursor: pointer; font-size: 0.88rem; }
+.piano-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.piano-list li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; border: 1px solid transparent; }
+.piano-list li.on { background: var(--field); border-color: var(--field-border); }
+.piano-list-text { flex: 1; min-width: 0; display: grid; }
+.piano-list-text strong { overflow-wrap: anywhere; }
+.piano-prompt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+.piano-list .danger-link { margin-left: 0; }

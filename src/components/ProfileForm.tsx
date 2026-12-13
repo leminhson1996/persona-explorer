@@ -123,6 +123,8 @@ export default function ProfileForm({ initial, onSave, onboarding, onRestore, on
       store.saveDiary(data.diary ?? []);
       store.saveMeditations(data.meditations ?? []);
       if (data.quotes) store.saveQuotes(data.quotes);
+      if (data.discoveries) store.saveDiscoveries(data.discoveries);
+      if (data.songs) store.saveSongs(data.songs);
       if (data.profile) setP(data.profile);
       onRestore?.();
     } catch {

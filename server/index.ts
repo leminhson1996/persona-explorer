@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { getCosmos } from "./nasa";
 import { buildSystemPrompt } from "./prompt";
+import { buildComposePrompt, composeRequest } from "./compose";
 import { ClaudeError, describeBackend, streamClaude, type ChatTurn } from "./claude";
 import { DATA_DIR, clearAll, isDataKey, readAll, writeKey } from "./data";
 import { getEnvironmentDaily, getEnvironmentNow } from "./environment";
@@ -112,6 +113,33 @@ app.get("/api/cosmos", async (req, res) => {
   res.json(await getCosmos(date));
 });
 
+/** Stream Claude's reply to the client as plain text; stops Claude if the client goes away. */
+async function streamReply(res: express.Response, system: string, messages: ChatTurn[], tag: string) {
+  const abort = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) abort.abort();
+  });
+
+  try {
+    for await (const text of streamClaude(system, messages, abort.signal)) {
+      if (!res.headersSent) {
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("X-Accel-Buffering", "no");
+      }
+      res.write(text);
+    }
+    res.end();
+  } catch (err) {
+    if (abort.signal.aborted || res.destroyed) return;
+    const message = err instanceof Error ? err.message : "Unexpected error talking to Claude.";
+    const status = err instanceof ClaudeError ? err.status : 500;
+    console.error(`[${tag}]`, err);
+    if (!res.headersSent) res.status(status).json({ error: message });
+    else res.end(`\n\n⚠️ ${message}`);
+  }
+}
+
 interface GuideBody {
   lang: "en" | "vi";
   context: string; // profile + snapshot + NASA data, rendered client-side
@@ -133,30 +161,19 @@ app.post("/api/guide", async (req, res) => {
     return;
   }
 
-  const abort = new AbortController();
-  res.on("close", () => {
-    if (!res.writableEnded) abort.abort();
-  });
+  const system = buildSystemPrompt(body.lang === "vi" ? "vi" : "en", body.context);
+  await streamReply(res, system, body.messages, "guide");
+});
 
-  try {
-    const system = buildSystemPrompt(body.lang === "vi" ? "vi" : "en", body.context);
-    for await (const text of streamClaude(system, body.messages, abort.signal)) {
-      if (!res.headersSent) {
-        res.setHeader("Content-Type", "text/plain; charset=utf-8");
-        res.setHeader("Cache-Control", "no-cache");
-        res.setHeader("X-Accel-Buffering", "no");
-      }
-      res.write(text);
-    }
-    res.end();
-  } catch (err) {
-    if (abort.signal.aborted || res.destroyed) return;
-    const message = err instanceof Error ? err.message : "Unexpected error talking to Claude.";
-    const status = err instanceof ClaudeError ? err.status : 500;
-    console.error("[guide]", err);
-    if (!res.headersSent) res.status(status).json({ error: message });
-    else res.end(`\n\n⚠️ ${message}`);
+// ---------- Piano: Claude composes a piece as JSON ----------
+
+app.post("/api/compose", async (req, res) => {
+  const { description, seconds, lang } = (req.body ?? {}) as { description?: unknown; seconds?: unknown; lang?: unknown };
+  if (typeof description !== "string" || description.length > 600 || typeof seconds !== "number" || !(seconds >= 10 && seconds <= 180)) {
+    res.status(400).json({ error: "Invalid request" });
+    return;
   }
+  await streamReply(res, buildComposePrompt(lang === "vi" ? "vi" : "en"), [{ role: "user", content: composeRequest(description, Math.round(seconds)) }], "compose");
 });
 
 // In production, serve the built frontend from the same server.
