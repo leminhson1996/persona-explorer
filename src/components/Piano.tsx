@@ -3,7 +3,10 @@ import { useT, type Bi } from "../lib/i18n";
 import { uid } from "../lib/storage";
 import { composer, useCompose } from "../lib/composeStore";
 import {
+  DRUMS,
+  DRUM_KIT,
   HIGH,
+  INSTRUMENTS,
   KEYS,
   KEY_OFFSETS,
   LOW,
@@ -11,22 +14,30 @@ import {
   OFFSET_LABEL,
   WHITE_COUNT,
   formatTime,
+  noteCount,
   noteName,
   readSong,
   serializeSong,
   songSeconds,
   toTimed,
-  type Hand,
+  type DrumId,
+  type InstrumentId,
+  type MelodicId,
   type Song,
 } from "../lib/piano";
-import { createPlayer, getVolume, setVolume, strike, unlockAudio, type Player, type Voice } from "../lib/pianoAudio";
+import { createPlayer, getVolume, hit, setVolume, strike, unlockAudio, type Mix, type Player, type Voice } from "../lib/pianoAudio";
 
 const L = {
-  title: { en: "Piano", vi: "Đàn piano" },
+  title: { en: "Keyboard", vi: "Đàn organ" },
   intro: {
-    en: "Click the keys, or play on your keyboard: Z X C V B N M is one octave of white keys (S D G H J the black ones), Q W E R T Y U the octave above. ← → move an octave.",
-    vi: "Bấm vào phím đàn, hoặc gõ trên bàn phím: Z X C V B N M là một quãng tám phím trắng (S D G H J là phím đen), Q W E R T Y U là quãng tám kế trên. ← → để dời một quãng tám.",
+    en: "Pick a sound, then click the keys (lower on the key is louder) or play on your keyboard: Z X C V B N M is one octave of white keys (S D G H J the black ones), Q W E R T Y U the octave above. ← → move an octave.",
+    vi: "Chọn một tiếng đàn, rồi bấm vào phím (bấm càng gần mép dưới càng to) hoặc gõ trên bàn phím: Z X C V B N M là một quãng tám phím trắng (S D G H J là phím đen), Q W E R T Y U là quãng tám kế trên. ← → để dời một quãng tám.",
   },
+  voice: { en: "Sound", vi: "Tiếng đàn" },
+  mute: { en: "Mute {name}", vi: "Tắt tiếng {name}" },
+  unmute: { en: "Unmute {name}", vi: "Bật tiếng {name}" },
+  instrumentOf: { en: "Instrument for {name}", vi: "Nhạc cụ cho bè {name}" },
+  mixHint: { en: "Each part lights the keys in its own colour. Change its instrument or mute it while the music plays.", vi: "Mỗi bè làm sáng phím bằng màu riêng. Bạn có thể đổi nhạc cụ hoặc tắt tiếng từng bè ngay khi nhạc đang chạy." },
   octave: { en: "Keyboard starts at", vi: "Bàn phím bắt đầu từ" },
   lower: { en: "Octave down", vi: "Xuống một quãng tám" },
   higher: { en: "Octave up", vi: "Lên một quãng tám" },
@@ -35,18 +46,19 @@ const L = {
   pause: { en: "Pause", vi: "Tạm dừng" },
   stop: { en: "Stop", vi: "Dừng" },
   position: { en: "Position", vi: "Vị trí" },
-  hands: { en: "right hand · left hand", vi: "tay phải · tay trái" },
 
   composeTitle: { en: "Compose with AI", vi: "Soạn nhạc bằng AI" },
   composeIntro: {
-    en: "Describe the music you'd like — mood, pace, style, an image — and Claude writes an original wordless piano piece. The keys play it back as if someone were sitting at the piano.",
-    vi: "Hãy tả bản nhạc bạn muốn — cảm xúc, nhịp độ, phong cách, một hình ảnh — và Claude sẽ viết một bản piano không lời hoàn toàn mới. Các phím đàn sẽ tự chơi lại như có người đang ngồi trước đàn.",
+    en: "Describe the music you'd like — mood, pace, style, an image — and Claude writes and arranges an original wordless piece for a small band. The keys play it back as if the players were at the keyboard.",
+    vi: "Hãy tả bản nhạc bạn muốn — cảm xúc, nhịp độ, phong cách, một hình ảnh — và Claude sẽ viết rồi phối một bản nhạc không lời hoàn toàn mới cho một nhóm nhạc cụ. Các phím đàn sẽ tự chơi lại như có các nhạc công đang ngồi trước đàn.",
   },
   describe: { en: "What should it sound like?", vi: "Giai điệu như thế nào?" },
   placeholder: {
     en: "e.g. Slow and tender, like rain on the window late at night, a little sad but hopeful at the end…",
     vi: "Ví dụ: Chậm rãi, dịu dàng như mưa rơi ngoài cửa sổ lúc đêm khuya, hơi buồn nhưng cuối bài le lói hy vọng…",
   },
+  ensemble: { en: "Instruments", vi: "Nhạc cụ" },
+  ensembleHint: { en: "Pick the players, or leave it empty and let Claude choose.", vi: "Chọn các nhạc cụ tham gia, hoặc để trống cho Claude tự chọn." },
   length: { en: "Length", vi: "Thời lượng" },
   compose: { en: "Compose", vi: "Soạn nhạc" },
   composeAgain: { en: "Compose another", vi: "Soạn bản khác" },
@@ -86,7 +98,14 @@ const LENGTHS = [20, 30, 45, 60, 90, 120, 180];
 const lengthLabel = (s: number, vi: boolean) =>
   s < 60 ? `${s} ${vi ? "giây" : "sec"}` : `${Math.floor(s / 60)} ${vi ? "phút" : "min"}${s % 60 ? ` ${s % 60}` : ""}`;
 
-const NOTHING_LIT: ReadonlyMap<number, Hand> = new Map();
+/** What the music is pressing right now: key → the track pressing it, and the drums being hit. */
+interface Lit {
+  keys: ReadonlyMap<number, number>;
+  drums: ReadonlySet<DrumId>;
+}
+const NOTHING_LIT: Lit = { keys: new Map(), drums: new Set() };
+const TRACK_COLORS = 6;
+const instrumentMeta = (id: InstrumentId) => INSTRUMENTS.find((i) => i.id === id) ?? DRUM_KIT;
 /** The computer keyboard can start at C2, C3 or C4 (its 32 keys must fit on the piano). */
 const BASES = [36, 48, 60].filter((b) => b >= LOW && b + MAX_OFFSET <= HIGH);
 
@@ -116,14 +135,18 @@ export default function Piano({ songs, onChange }: Props) {
   // ---------- Playing by hand ----------
 
   const [base, setBase] = useState(48);
+  const [voice, setVoice] = useState<MelodicId>("piano");
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const [pads, setPads] = useState<ReadonlySet<DrumId>>(new Set());
   const [held, setHeld] = useState<ReadonlySet<number>>(new Set());
   const voices = useRef(new Map<number, Voice>());
   const codes = useRef(new Map<string, number>()); // computer key → the note it is holding
   const pointers = useRef(new Map<number, number>()); // pointer → the note it is holding
 
-  const press = (midi: number) => {
+  const press = (midi: number, velocity = 0.66 + Math.random() * 0.14) => {
     if (voices.current.has(midi)) return;
-    voices.current.set(midi, strike(midi, 0.75));
+    voices.current.set(midi, strike(voiceRef.current, midi, velocity));
     setHeld((s) => new Set(s).add(midi));
   };
   const lift = (midi: number) => {
@@ -194,7 +217,18 @@ export default function Piano({ songs, onChange }: Props) {
     // Touch captures the pointer to the key it landed on; let go so a slide reaches the next keys.
     e.currentTarget.releasePointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, midi);
-    press(midi);
+    // Where the finger lands sets the force: near the top of the key is soft, the front edge is loud.
+    const box = e.currentTarget.getBoundingClientRect();
+    press(midi, 0.35 + 0.6 * Math.min(1, Math.max(0, (e.clientY - box.top) / box.height)));
+  };
+  const padDown = (drum: DrumId) => {
+    hit(drum, 0.85);
+    setPads((s) => new Set(s).add(drum));
+    setTimeout(() => setPads((s) => {
+      const next = new Set(s);
+      next.delete(drum);
+      return next;
+    }), 110);
   };
   /** Sliding across the keys with the button (or finger) down plays each one in turn. */
   const keyEnter = (e: React.PointerEvent, midi: number) => {
@@ -210,16 +244,20 @@ export default function Piano({ songs, onChange }: Props) {
   const [current, setCurrent] = useState<Song | null>(null);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
-  const [lit, setLit] = useState<ReadonlyMap<number, Hand>>(NOTHING_LIT);
+  const [lit, setLit] = useState<Lit>(NOTHING_LIT);
+  const [muted, setMuted] = useState<ReadonlySet<number>>(new Set());
   const [volume, setVol] = useState(getVolume);
-  const timed = useMemo(() => (current ? toTimed(current) : null), [current]);
+  // Keyed on the piece and its tempo only: swapping a track's instrument must not restart the music.
+  const timed = useMemo(() => (current ? toTimed(current) : null), [current?.id, current?.tempo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mix = useRef<Mix>(() => ({ instrument: "piano", muted: false }));
+  mix.current = (track) => ({ instrument: current?.tracks[track]?.instrument ?? "piano", muted: muted.has(track) });
   const player = useRef<Player | null>(null);
   const autoplay = useRef(false);
   const keysRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!timed) return;
-    const p = createPlayer(timed.notes, timed.duration, () => {
+    const p = createPlayer(timed.notes, timed.duration, (track) => mix.current(track), () => {
       setPlaying(false);
       setPos(0);
       setLit(NOTHING_LIT);
@@ -227,6 +265,7 @@ export default function Piano({ songs, onChange }: Props) {
     player.current = p;
     setPos(0);
     setLit(NOTHING_LIT);
+    setMuted(new Set());
     if (autoplay.current) {
       autoplay.current = false;
       p.play(0);
@@ -249,15 +288,18 @@ export default function Piano({ songs, onChange }: Props) {
       const p = player.current;
       if (!p) return;
       const t = p.position();
-      const down = new Map<number, Hand>();
+      const keys = new Map<number, number>();
+      const drums = new Set<DrumId>();
       for (const n of timed.notes) {
         if (n.start > t) break;
-        if (t < n.keyUp) down.set(n.midi, n.hand);
+        if (t >= n.keyUp || mix.current(n.track).muted) continue;
+        if (n.drum) drums.add(n.drum);
+        else keys.set(n.midi, n.track);
       }
-      const sig = [...down].join("|");
+      const sig = `${[...keys].join("|")}/${[...drums].join("|")}`;
       if (sig !== signature) {
         signature = sig;
-        setLit(down);
+        setLit({ keys, drums });
       }
       if (Math.abs(t - shown) >= 0.1) {
         shown = t;
@@ -306,15 +348,25 @@ export default function Piano({ songs, onChange }: Props) {
 
   const [prompt, setPrompt] = useState(compose.request?.prompt ?? "");
   const [seconds, setSeconds] = useState(compose.request?.seconds ?? 45);
+  const [ensemble, setEnsemble] = useState<InstrumentId[]>((compose.request?.instruments as InstrumentId[] | undefined) ?? []);
+  const toggleEnsemble = (id: InstrumentId) => setEnsemble((e) => (e.includes(id) ? e.filter((x) => x !== id) : [...e, id]));
   const draft = compose.draft;
   const draftSaved = !!draft && songs.some((s) => s.id === draft.id);
 
   const startComposing = () => {
     if (draft && current?.id === draft.id && !draftSaved) setCurrent(null);
-    void composer.compose(prompt.trim(), seconds, lang);
+    void composer.compose(prompt.trim(), seconds, ensemble, lang);
   };
   const saveDraft = () => {
     if (draft && !draftSaved) onChange([...songs, draft]);
+  };
+  /** Re-orchestrate: give one part of the piece that is loaded a different instrument, and keep the change. */
+  const setTrackInstrument = (track: number, instrument: InstrumentId) => {
+    if (!current) return;
+    const next: Song = { ...current, tracks: current.tracks.map((tr, i) => (i === track ? { ...tr, instrument } : tr)) };
+    setCurrent(next);
+    if (draft?.id === next.id) composer.setDraft(next);
+    if (songs.some((s) => s.id === next.id)) onChange(songs.map((s) => (s.id === next.id ? next : s)));
   };
   const removeSong = (song: Song) => {
     if (!confirm(tr(L.confirmRemove).replace("{title}", song.title))) return;
@@ -334,7 +386,8 @@ export default function Piano({ songs, onChange }: Props) {
   };
 
   const meta = (song: Song) =>
-    [song.key, `${Math.round(song.tempo)} ${tr(L.bpm)}`, formatTime(songSeconds(song)), `${song.notes.length} ${tr(L.notes)}`].filter(Boolean).join(" · ");
+    [song.key, `${Math.round(song.tempo)} ${tr(L.bpm)}`, formatTime(songSeconds(song)), `${noteCount(song)} ${tr(L.notes)}`].filter(Boolean).join(" · ");
+  const band = (song: Song) => song.tracks.map((t) => instrumentMeta(t.instrument).icon).join(" ");
   const composeError = compose.error && (["no-json", "bad-json", "empty"].includes(compose.error) ? tr(L.unreadable) : compose.error);
   const library = [...songs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
@@ -362,11 +415,19 @@ export default function Piano({ songs, onChange }: Props) {
         </div>
         <p className="muted small">{tr(L.intro)}</p>
 
+        <div className="chips organ-voices" role="group" aria-label={tr(L.voice)}>
+          {INSTRUMENTS.map((i) => (
+            <button key={i.id} className={`chip${voice === i.id ? " on" : ""}`} aria-pressed={voice === i.id} onClick={() => setVoice(i.id)}>
+              {i.icon} {tr(i.label)}
+            </button>
+          ))}
+        </div>
+
         <div className="piano-wrap">
           <div className="piano-keys" ref={keysRef} onContextMenu={(e) => e.preventDefault()}>
             {KEYS.map((k) => {
-              const hand = lit.get(k.midi);
-              const down = held.has(k.midi) || hand !== undefined;
+              const track = lit.keys.get(k.midi);
+              const down = held.has(k.midi) || track !== undefined;
               const label = OFFSET_LABEL[k.midi - base];
               return (
                 <button
@@ -374,7 +435,7 @@ export default function Piano({ songs, onChange }: Props) {
                   type="button"
                   tabIndex={-1}
                   aria-label={noteName(k.midi)}
-                  className={`pk ${k.black ? "black" : "white"}${down ? " down" : ""}${held.has(k.midi) ? " me" : hand === "L" ? " lh" : hand === "R" ? " rh" : ""}`}
+                  className={`pk ${k.black ? "black" : "white"}${down ? " down" : ""}${held.has(k.midi) ? " lit me" : track !== undefined ? ` lit t${track % TRACK_COLORS}` : ""}`}
                   style={k.black ? { left: `${((k.x - 0.3) / WHITE_COUNT) * 100}%`, width: `${(0.6 / WHITE_COUNT) * 100}%` } : undefined}
                   onPointerDown={(e) => keyDown(e, k.midi)}
                   onPointerEnter={(e) => keyEnter(e, k.midi)}
@@ -387,6 +448,15 @@ export default function Piano({ songs, onChange }: Props) {
           </div>
         </div>
 
+        <div className="drum-pads" role="group" aria-label={tr(DRUM_KIT.label)}>
+          <span className="tiny muted">{DRUM_KIT.icon}</span>
+          {DRUMS.map((d) => (
+            <button key={d.id} type="button" className={`drum-pad${pads.has(d.id) || lit.drums.has(d.id) ? " down" : ""}`} onPointerDown={() => padDown(d.id)}>
+              {tr(d.label)}
+            </button>
+          ))}
+        </div>
+
         {current && timed && (
           <div className="piano-now">
             <div className="row between">
@@ -394,7 +464,6 @@ export default function Piano({ songs, onChange }: Props) {
                 <strong>{current.title}</strong>
                 <span className="tiny muted"> · {meta(current)}</span>
               </div>
-              <span className="tiny muted piano-hands"><i className="rh" /><i className="lh" /> {tr(L.hands)}</span>
             </div>
             <div className="row">
               <button className="primary piano-play" onClick={() => toggle(current)} aria-label={tr(playing ? L.pause : L.play)}>{playing ? "⏸" : "▶"}</button>
@@ -402,6 +471,35 @@ export default function Piano({ songs, onChange }: Props) {
               <input type="range" min={0} max={timed.duration} step={0.05} value={Math.min(pos, timed.duration)} onChange={(e) => seek(Number(e.target.value))} aria-label={tr(L.position)} />
               <span className="tiny muted piano-time">{formatTime(pos)} / {formatTime(timed.duration)}</span>
             </div>
+            <ul className="mixer">
+              {current.tracks.map((t, i) => {
+                const off = muted.has(i);
+                return (
+                  <li key={i} className={`t${i % TRACK_COLORS}${off ? " off" : ""}`}>
+                    <i className="mixer-dot" />
+                    <span className="mixer-name small">{t.name}</span>
+                    {t.instrument === "drums" ? (
+                      <span className="small muted">{DRUM_KIT.icon} {tr(DRUM_KIT.label)}</span>
+                    ) : (
+                      <select value={t.instrument} aria-label={tr(L.instrumentOf).replace("{name}", t.name)} onChange={(e) => setTrackInstrument(i, e.target.value as InstrumentId)}>
+                        {INSTRUMENTS.map((x) => <option key={x.id} value={x.id}>{x.icon} {tr(x.label)}</option>)}
+                      </select>
+                    )}
+                    <button
+                      className="ghost mixer-mute" aria-pressed={off} aria-label={tr(off ? L.unmute : L.mute).replace("{name}", t.name)}
+                      onClick={() => setMuted((m) => {
+                        const next = new Set(m);
+                        if (!next.delete(i)) next.add(i);
+                        return next;
+                      })}
+                    >
+                      {off ? "🔇" : "🔊"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="tiny muted">{tr(L.mixHint)}</p>
           </div>
         )}
       </section>
@@ -418,6 +516,17 @@ export default function Piano({ songs, onChange }: Props) {
                 <button key={s.en} className={`chip${prompt === tr(s) ? " on" : ""}`} onClick={() => setPrompt(tr(s))} disabled={compose.busy}>{tr(s)}</button>
               ))}
             </div>
+          </div>
+          <div className="field">
+            <label>{tr(L.ensemble)}</label>
+            <div className="chips" role="group" aria-label={tr(L.ensemble)}>
+              {[...INSTRUMENTS, { id: "drums" as const, ...DRUM_KIT }].map((i) => (
+                <button key={i.id} className={`chip${ensemble.includes(i.id) ? " on" : ""}`} aria-pressed={ensemble.includes(i.id)} onClick={() => toggleEnsemble(i.id)} disabled={compose.busy}>
+                  {i.icon} {tr(i.label)}
+                </button>
+              ))}
+            </div>
+            <small>{tr(L.ensembleHint)}</small>
           </div>
           <div className="row wrap">
             <label htmlFor="piano-length" className="small">{tr(L.length)}</label>
@@ -441,7 +550,7 @@ export default function Piano({ songs, onChange }: Props) {
             <div className="piano-draft">
               <p className="eyebrow">{tr(draftSaved ? L.saved : L.draft)}</p>
               <h4>{draft.title}</h4>
-              <p className="tiny muted">{meta(draft)}</p>
+              <p className="tiny muted">{band(draft)} · {meta(draft)}</p>
               {draft.about && <p className="small">{draft.about}</p>}
               <div className="row wrap">
                 <button className="primary" onClick={() => toggle(draft)}>{isPlaying(draft) ? `⏸ ${tr(L.pause)}` : `▶ ${tr(L.play)}`}</button>
@@ -487,7 +596,7 @@ export default function Piano({ songs, onChange }: Props) {
                   <button className="primary piano-play" onClick={() => toggle(song)} aria-label={tr(isPlaying(song) ? L.pause : L.play)}>{isPlaying(song) ? "⏸" : "▶"}</button>
                   <div className="piano-list-text">
                     <strong>{song.title}</strong>
-                    <span className="tiny muted">{meta(song)}</span>
+                    <span className="tiny muted">{band(song)} · {meta(song)}</span>
                     {song.prompt && <span className="tiny muted piano-prompt">“{song.prompt}”</span>}
                   </div>
                   <button className="link" onClick={() => downloadSong(song)}>JSON</button>

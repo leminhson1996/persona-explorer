@@ -849,16 +849,32 @@ button:disabled { opacity: 0.5; cursor: default; }
 .pk.down { transition-duration: 0ms; transform: translateY(3px); }
 .pk.white.down { box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.1), inset 0 6px 10px rgba(0, 0, 0, 0.12); color: #3b2a66; }
 .pk.black.down { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5); color: #fff; }
-.pk.white.me, .pk.white.rh { background: linear-gradient(#efe6ff, #b697f7); }
-.pk.black.me, .pk.black.rh { background: linear-gradient(#a888f5, #6a40cf); }
-.pk.white.lh { background: linear-gradient(#fdf1d2, #eec35f); color: #5c4208; }
-.pk.black.lh { background: linear-gradient(#f0cc72, #a67a17); }
+/* Each part of the band presses the keys in its own colour; your own hands are violet too. */
+.me, .t0 { --tc: #b697f7; }
+.t1 { --tc: #eec35f; }
+.t2 { --tc: #5fd0c0; }
+.t3 { --tc: #f58f7c; }
+.t4 { --tc: #7db4f5; }
+.t5 { --tc: #9ad672; }
+.pk.white.lit { background: linear-gradient(color-mix(in srgb, var(--tc) 30%, #fff), var(--tc)); color: #2c2440; }
+.pk.black.lit { background: linear-gradient(var(--tc), color-mix(in srgb, var(--tc) 55%, #000)); }
+
+.organ-voices { margin-top: 12px; }
+.organ-voices .chip { color: var(--text); }
+.drum-pads { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.drum-pad { background: var(--field); border: 1px solid var(--field-border); color: var(--muted); border-radius: 10px; padding: 6px 12px; font-size: 0.8rem; touch-action: manipulation; transition: background 160ms ease, color 160ms ease; }
+.drum-pad.down { background: var(--accent-2); border-color: var(--accent-2); color: var(--accent-ink); transition-duration: 0ms; }
+
+.mixer { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.mixer li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: var(--field); border: 1px solid var(--field-border); min-width: 0; }
+.mixer li.off { opacity: 0.55; }
+.mixer-dot { flex: 0 0 10px; height: 10px; border-radius: 3px; background: var(--tc); }
+.mixer-name { flex: 1 0 64px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mixer select { width: auto; flex: 0 1 132px; min-width: 0; padding: 5px 8px; font-size: 0.85rem; }
+.mixer-mute { padding: 4px 9px; }
 
 .piano-now { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--card-border); display: grid; gap: 8px; }
 .piano-now-title { min-width: 0; overflow-wrap: anywhere; }
-.piano-hands i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; }
-.piano-hands i.rh { background: #a888f5; }
-.piano-hands i.lh { background: #eec35f; }
 .piano-play { padding: 8px 0; width: 44px; flex: 0 0 44px; text-align: center; }
 .piano-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 

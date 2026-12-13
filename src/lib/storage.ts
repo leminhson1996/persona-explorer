@@ -1,7 +1,7 @@
 import type { CheckIn, DiaryEntry, Meditation, Profile, Reading } from "./types";
 import { emptyQuoteState, type QuoteState } from "./buddhaQuotes";
 import { emptyDiscoveryState, type DiscoveryState } from "./discovery";
-import type { Song } from "./piano";
+import { readSong, type Song } from "./piano";
 
 // Source of truth: JSON files in ./my_data on our server. The browser keeps a cache in localStorage
 // so the app still works (and later catches up) if the server is down.
@@ -135,7 +135,8 @@ export const store = {
   saveQuotes: (q: QuoteState) => save("quotes", q),
   loadDiscoveries: () => read<DiscoveryState>(KEYS.discoveries, emptyDiscoveryState()),
   saveDiscoveries: (d: DiscoveryState) => save("discoveries", d),
-  loadSongs: () => read<Song[]>(KEYS.songs, []),
+  // Read through readSong so pieces saved in an older format are brought up to date.
+  loadSongs: () => read<unknown[]>(KEYS.songs, []).map(readSong).filter((s): s is Song => s !== null),
   saveSongs: (s: Song[]) => save("songs", s),
   loadLang: () => read<"en" | "vi" | null>(KEYS.lang, null),
   saveLang: (l: "en" | "vi") => save("lang", l),

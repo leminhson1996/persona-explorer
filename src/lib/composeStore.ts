@@ -13,7 +13,7 @@ export interface ComposeState {
   error: string | null;
   draft: Song | null;
   /** The last request, so the form keeps it when the tab is reopened. */
-  request: { prompt: string; seconds: number } | null;
+  request: { prompt: string; seconds: number; instruments: string[] } | null;
 }
 
 function loadDraft(): Song | null {
@@ -56,17 +56,18 @@ export const composer = {
     update({ draft });
   },
 
-  async compose(prompt: string, seconds: number, lang: string) {
+  /** `instruments`: the ensemble they picked; empty lets the composer choose. */
+  async compose(prompt: string, seconds: number, instruments: string[], lang: string) {
     if (state.busy) return;
     const ctrl = new AbortController();
     controller = ctrl;
-    update({ busy: true, bars: 0, error: null, request: { prompt, seconds } });
+    update({ busy: true, bars: 0, error: null, request: { prompt, seconds, instruments } });
     let text = "";
     try {
       const res = await fetch("/api/compose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description: prompt, seconds, lang }),
+        body: JSON.stringify({ description: prompt, seconds, instruments, lang }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
@@ -79,7 +80,8 @@ export const composer = {
         const { done, value } = await reader.read();
         if (done) break;
         text += decoder.decode(value, { stream: true });
-        const bars = text.split('"rh"').length - 1;
+        // Every bar is an object of note lists, so it closes with "]}" followed by "," or "]".
+        const bars = text.match(/\]\s*\}\s*[,\]]/g)?.length ?? 0;
         if (bars !== state.bars) update({ bars });
       }
       update({ busy: false, draft: parseComposition(text, { prompt, seconds }) });
