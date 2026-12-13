@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import { getCosmos } from "./nasa";
 import { buildSystemPrompt } from "./prompt";
-import { buildComposePrompt, composeRequest } from "./compose";
+import { INSTRUMENT_IDS, buildComposePrompt, composeRequest } from "./compose";
 import { ClaudeError, describeBackend, streamClaude, type ChatTurn } from "./claude";
 import { DATA_DIR, clearAll, isDataKey, readAll, writeKey } from "./data";
 import { getEnvironmentDaily, getEnvironmentNow } from "./environment";
@@ -168,12 +168,13 @@ app.post("/api/guide", async (req, res) => {
 // ---------- Piano: Claude composes a piece as JSON ----------
 
 app.post("/api/compose", async (req, res) => {
-  const { description, seconds, lang } = (req.body ?? {}) as { description?: unknown; seconds?: unknown; lang?: unknown };
-  if (typeof description !== "string" || description.length > 600 || typeof seconds !== "number" || !(seconds >= 10 && seconds <= 180)) {
+  const { description, seconds, lang, instruments = [] } = (req.body ?? {}) as { description?: unknown; seconds?: unknown; lang?: unknown; instruments?: unknown };
+  const ensembleOk = Array.isArray(instruments) && instruments.length <= 8 && instruments.every((i) => INSTRUMENT_IDS.includes(i));
+  if (typeof description !== "string" || description.length > 600 || typeof seconds !== "number" || !(seconds >= 10 && seconds <= 180) || !ensembleOk) {
     res.status(400).json({ error: "Invalid request" });
     return;
   }
-  await streamReply(res, buildComposePrompt(lang === "vi" ? "vi" : "en"), [{ role: "user", content: composeRequest(description, Math.round(seconds)) }], "compose");
+  await streamReply(res, buildComposePrompt(lang === "vi" ? "vi" : "en"), [{ role: "user", content: composeRequest(description, Math.round(seconds), instruments as string[]) }], "compose");
 });
 
 // In production, serve the built frontend from the same server.
