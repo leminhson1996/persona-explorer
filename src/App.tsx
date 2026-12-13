@@ -26,15 +26,18 @@ import { quoteById, quoted, type QuoteState } from "./lib/buddhaQuotes";
 import Ripple from "./components/Ripple";
 import Discover from "./components/Discover";
 import { fittingDomains, type DiscoveryState } from "./lib/discovery";
+import Piano from "./components/Piano";
+import type { Song } from "./lib/piano";
+import { composer, useComposing } from "./lib/composeStore";
 import Starfield from "./components/Starfield";
 // Three.js is large; load the acupressure tab only when it is opened.
 const Acupressure = lazy(() => import("./components/Acupressure"));
 
-type Tab = "today" | "charts" | "dharma" | "tarot" | "physio" | "acu" | "ripple" | "explore" | "progress" | "library" | "journal" | "profile";
+type Tab = "today" | "charts" | "dharma" | "tarot" | "physio" | "acu" | "ripple" | "explore" | "piano" | "progress" | "library" | "journal" | "profile";
 
 const KIND_TAB: Record<ReadingKind, Tab> = { daily: "today", chart: "charts", dharma: "dharma", tarot: "tarot", progress: "progress", physio: "physio", acu: "acu", ripple: "ripple", discovery: "explore" };
 
-const TAB_LABEL = { today: "tabToday", charts: "tabCharts", dharma: "tabDharma", tarot: "tabTarot", physio: "tabPhysio", acu: "tabAcu", ripple: "tabRipple", explore: "tabExplore", progress: "tabProgress", library: "tabLibrary", journal: "tabJournal", profile: "tabProfile" } as const;
+const TAB_LABEL = { today: "tabToday", charts: "tabCharts", dharma: "tabDharma", tarot: "tabTarot", physio: "tabPhysio", acu: "tabAcu", ripple: "tabRipple", explore: "tabExplore", piano: "tabPiano", progress: "tabProgress", library: "tabLibrary", journal: "tabJournal", profile: "tabProfile" } as const;
 
 const initialLang = (): Lang => store.loadLang() ?? (navigator.language.startsWith("vi") ? "vi" : "en");
 
@@ -47,6 +50,7 @@ export default function App() {
   const [meditations, setMeditations] = useState<Meditation[]>(store.loadMeditations);
   const [quotes, setQuotes] = useState<QuoteState>(store.loadQuotes);
   const [discoveries, setDiscoveries] = useState<DiscoveryState>(store.loadDiscoveries);
+  const [songs, setSongs] = useState<Song[]>(store.loadSongs);
   const [tab, setTab] = useState<Tab>("today");
   const [now, setNow] = useState(() => new Date());
   const [cosmos, setCosmos] = useState<CosmosData | null | undefined>(undefined);
@@ -67,6 +71,7 @@ export default function App() {
         setMeditations(store.loadMeditations());
         setQuotes(store.loadQuotes());
         setDiscoveries(store.loadDiscoveries());
+        setSongs(store.loadSongs());
         const l = store.loadLang();
         if (l) setLang(l);
       }
@@ -169,6 +174,10 @@ export default function App() {
     setDiscoveries(d);
     store.saveDiscoveries(d);
   };
+  const saveSongs = (s: Song[]) => {
+    setSongs(s);
+    store.saveSongs(s);
+  };
   const saveMeditations = (m: Meditation[]) => {
     setMeditations(m);
     store.saveMeditations(m);
@@ -182,7 +191,8 @@ export default function App() {
   guide.setSaver(upsertReading);
   const streamingKinds = useStreamingKinds();
   const meditating = useMeditationRunning();
-  const streamingTabs = [...streamingKinds.map((k) => KIND_TAB[k]), ...(meditating ? (["dharma"] as Tab[]) : [])];
+  const composing = useComposing();
+  const streamingTabs = [...streamingKinds.map((k) => KIND_TAB[k]), ...(meditating ? (["dharma"] as Tab[]) : []), ...(composing ? (["piano"] as Tab[]) : [])];
   // The meditation timer runs app-wide and saves finished sessions here (upsert by session id).
   const meditationsRef = useRef(meditations);
   meditationsRef.current = meditations;
@@ -270,7 +280,7 @@ export default function App() {
         ) : (
           <>
             <nav className="tabs">
-              {(["today", "charts", "dharma", "tarot", "physio", "acu", "ripple", "explore", "progress", "library", "journal", "profile"] as const).map((t) => (
+              {(["today", "charts", "dharma", "tarot", "physio", "acu", "ripple", "explore", "piano", "progress", "library", "journal", "profile"] as const).map((t) => (
                 <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
                   {UI[TAB_LABEL[t]][lang]}
                   {streamingTabs.includes(t) && <span className="live-dot" aria-label={UI.libWriting[lang]} />}
@@ -428,6 +438,7 @@ export default function App() {
                   }
                 />
               )}
+              {tab === "piano" && <Piano songs={songs} onChange={saveSongs} />}
               {tab === "progress" && (
                 <Progress profile={profile} checkins={checkins} diary={diary} meditations={meditations} readings={readings} today={today} />
               )}
@@ -459,6 +470,7 @@ export default function App() {
                     setMeditations(store.loadMeditations());
                     setQuotes(store.loadQuotes());
                     setDiscoveries(store.loadDiscoveries());
+                    setSongs(store.loadSongs());
                   }}
                   onReset={() => {
                     void store.clear();
@@ -469,6 +481,9 @@ export default function App() {
                     setMeditations([]);
                     setQuotes({ picks: [], favorites: [] });
                     setDiscoveries({ stars: [] });
+                    setSongs([]);
+                    composer.stop();
+                    composer.setDraft(null);
                     setTab("today");
                   }}
                 />

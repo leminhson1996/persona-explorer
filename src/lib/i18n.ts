@@ -30,6 +30,7 @@ export const UI = {
   tabAcu: bi("Acupressure", "Bấm huyệt"),
   tabRipple: bi("Ripples", "Duyên khởi"),
   tabExplore: bi("Discover", "Khám phá"),
+  tabPiano: bi("Piano", "Đàn piano"),
 
   // Profile
   profileTitle: bi("Your profile", "Hồ sơ của bạn"),

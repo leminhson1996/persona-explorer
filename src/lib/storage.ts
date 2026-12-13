@@ -1,13 +1,14 @@
 import type { CheckIn, DiaryEntry, Meditation, Profile, Reading } from "./types";
 import { emptyQuoteState, type QuoteState } from "./buddhaQuotes";
 import { emptyDiscoveryState, type DiscoveryState } from "./discovery";
+import type { Song } from "./piano";
 
 // Source of truth: JSON files in ./my_data on our server. The browser keeps a cache in localStorage
 // so the app still works (and later catches up) if the server is down.
 
-const KEYS = { profile: "ue.profile", checkins: "ue.checkins", readings: "ue.readings", diary: "ue.diary", meditations: "ue.meditations", quotes: "ue.quotes", discoveries: "ue.discoveries", lang: "ue.lang" } as const;
+const KEYS = { profile: "ue.profile", checkins: "ue.checkins", readings: "ue.readings", diary: "ue.diary", meditations: "ue.meditations", quotes: "ue.quotes", discoveries: "ue.discoveries", songs: "ue.songs", lang: "ue.lang" } as const;
 type LocalKey = keyof typeof KEYS;
-const SERVER_KEY: Record<LocalKey, string> = { profile: "profile", checkins: "checkins", readings: "readings", diary: "diary", meditations: "meditations", quotes: "quotes", discoveries: "discoveries", lang: "settings" };
+const SERVER_KEY: Record<LocalKey, string> = { profile: "profile", checkins: "checkins", readings: "readings", diary: "diary", meditations: "meditations", quotes: "quotes", discoveries: "discoveries", songs: "songs", lang: "settings" };
 const META_KEY = "ue.meta"; // last local write time per key
 
 function read<T>(key: string, fallback: T): T {
@@ -134,10 +135,12 @@ export const store = {
   saveQuotes: (q: QuoteState) => save("quotes", q),
   loadDiscoveries: () => read<DiscoveryState>(KEYS.discoveries, emptyDiscoveryState()),
   saveDiscoveries: (d: DiscoveryState) => save("discoveries", d),
+  loadSongs: () => read<Song[]>(KEYS.songs, []),
+  saveSongs: (s: Song[]) => save("songs", s),
   loadLang: () => read<"en" | "vi" | null>(KEYS.lang, null),
   saveLang: (l: "en" | "vi") => save("lang", l),
   clear: async () => {
-    [...Object.values(KEYS), META_KEY, "ue.diaryDraft"].forEach((k) => localStorage.removeItem(k));
+    [...Object.values(KEYS), META_KEY, "ue.diaryDraft", "ue.pianoDraft"].forEach((k) => localStorage.removeItem(k));
     dirty.clear();
     try {
       await fetch("/api/data", { method: "DELETE" });
@@ -157,6 +160,7 @@ export interface Backup {
   meditations?: Meditation[];
   quotes?: QuoteState;
   discoveries?: DiscoveryState;
+  songs?: Song[];
 }
 
 export const makeBackup = (): Backup => ({
@@ -169,6 +173,7 @@ export const makeBackup = (): Backup => ({
   meditations: store.loadMeditations(),
   quotes: store.loadQuotes(),
   discoveries: store.loadDiscoveries(),
+  songs: store.loadSongs(),
 });
 
 export function isBackup(x: unknown): x is Backup {
